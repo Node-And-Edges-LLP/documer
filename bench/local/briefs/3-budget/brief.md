@@ -1,0 +1,1 @@
+Make a 3-slide deck from budget.csv and save it as deck.pptx. Slide 1: a title slide. Slide 2: total planned cost, total actual cost, and how far actual is over or under plan in percent. Slide 3: a bullet list with the difference between actual and planned for each team.

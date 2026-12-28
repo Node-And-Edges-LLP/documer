@@ -1,0 +1,15 @@
+__pycache__/
+.venv/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.pptx
+*.proof.json
+bench/runs/
+tools/text_fit/samples.json
+tools/text_fit/results.csv
+gallery/
+
+# Internal notes, not published
+docs/

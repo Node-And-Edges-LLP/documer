@@ -1,0 +1,1 @@
+Make a 3-slide deck from regions.csv and save it as deck.pptx. Slide 1: a title slide. Slide 2: total revenue, the region with the highest revenue, and that region's share of the total in percent. Slide 3: a table with every region and its revenue.

@@ -1,0 +1,1 @@
+Make a 3-slide deck from sales.csv and save it as deck.pptx. Slide 1: a title slide. Slide 2: total revenue for the year, and how much revenue grew from Q1 to Q4 in percent. Slide 3: a column chart of revenue by quarter.
