@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 import io
-import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 import pptx
@@ -16,153 +13,44 @@ from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE
 from pptx.util import Emu, Inches
 
-from .. import check, data, measure, themes
-from ..data import Table
-from ..errors import DocumerError, Problem
-from ..templates import Rendered, render
-from ..values import Format, Shown, Value, money_format
-from . import charts
+from .. import measure, themes
+from ..content import ChartData
+from ..document import Document, Filler
+from ..errors import Problem
+from ..package import normalise
+from ..templates import Rendered
+from ..values import Format
 from .blocks import Block, Box, ChartBlock, KpiBlock, Stack, TableBlock, TextBlock, draw_row, split
-from .package import content_hash, normalise
 from .scan import scan
 from .writing import Style, write
 
 MARGIN, WIDE, HIGH = 0.6, 13.333, 7.5  # inches
 CONTENT = WIDE - 2 * MARGIN
 TOP, BOTTOM, CAPTIONED = 1.75, 6.95, 6.1
-CELL_FORMATS = (*charts.FORMATS, "times", "raw")
 
 
-@dataclass(frozen=True)
-class Saved:
-    """What save() wrote. Printing it is enough to confirm success."""
-
-    path: Path
-    proof: Path
-    figures: int
-    warnings: list[Problem] = field(default_factory=list)
-
-    def __str__(self) -> str:
-        lines = [f"Saved {self.path} ({self.figures} figures traced, proof in {self.proof.name})"]
-        return "\n".join([*lines, *(f"  {warning}" for warning in self.warnings)])
-
-
-class _Maker:
+class _Maker(Filler):
     """Turns arguments into blocks. Shared by ready-made and build-your-own slides."""
-
-    def __init__(self, deck: Deck, where: str, values: dict[str, Any]) -> None:
-        self.deck, self.where, self.values = deck, where, values
-        self.used: set[str] = set()
-
-    def fill(self, template: Any, part: str) -> Rendered:
-        where = f"{self.where}, {part}"
-        return render(template, self.values, where, self.deck._problems, self.used)
-
-    def finish(self) -> None:
-        for name in sorted(self.values.keys() - self.used):
-            fix = f"Add {{{name}}} to the text, or remove the argument."
-            if name in ("size", "bold", "color", "font", "align", "font_size"):
-                fix = f"There is no {name}= here, remove it. Documer picks sizes and colours."
-            self.deck._note("UNUSED_VALUE", self.where, name, fix)
-
-    @staticmethod
-    def _known(fmt: Format, names: Any, what: str) -> None:
-        if isinstance(fmt, tuple):
-            money_format(fmt)  # raises if it is wrong
-        elif fmt not in names:
-            raise ValueError(f'{what} must be one of {list(names)} or ("€", "M"), not {fmt!r}')
 
     def text(self, template: Any) -> TextBlock:
         return TextBlock(f"{self.where}, text", [(self.fill(template, "text"), 0)])
 
     def bullets(self, items: Any, heading: Any = None) -> TextBlock:
-        if isinstance(items, str) or not isinstance(items, Sequence):
-            raise TypeError('bullets need a list: ["first", ("second", ["detail"])]')
-        filled = []
-        for item in items:
-            main, details = item if isinstance(item, tuple) else (item, [])
-            if isinstance(details, str):
-                details = [details]
-            filled.append((self.fill(main, "bullets"), 1))
-            filled += [(self.fill(detail, "bullets"), 2) for detail in details]
+        filled = self.items(items)
         title = None if heading is None else self.fill(heading, "heading")
         return TextBlock(f"{self.where}, bullets", filled, title, (22, 14))
 
     def kpi(self, label: Any, item: Any) -> KpiBlock:
-        part = f"card {str(label)!r}"
-        figure, comment = item if isinstance(item, tuple) else (item, None)
-        return KpiBlock(
-            f"{self.where}, {part}",
-            self.fill(label, part),
-            self.fill(figure, part),
-            None if comment is None else self.fill(comment, part),
-        )
+        return KpiBlock(f"{self.where}, card {str(label)!r}", *self.card(label, item))
 
     def chart(
         self, source: Any, x: Any, y: Any, kind: str, fmt: Format, alt: str = ""
     ) -> ChartBlock:
-        if kind not in charts.KINDS:
-            raise ValueError(f"kind must be one of {list(charts.KINDS)}, not {kind!r}")
-        self._known(fmt, charts.FORMATS, "fmt")
-        content = charts.collect(source, x, y)
-        at = f"{self.where}, chart"
-        for name, column in content.series.items():
-            for index, value in enumerate(column):
-                if value is not None and not isinstance(value, Value):
-                    found = f"{name}/{content.categories[index]}: {value}"
-                    fix = "Chart values must come from loaded data, unformatted."
-                    self.deck._note("UNBOUND_NUMBER", at, found, fix)
-                    column[index] = None
-        for label in content.labels:
-            self.deck._problems += self.deck._numbers(label, (), at)
-        if len(content.categories) > 40:
-            found = f"{len(content.categories)} categories"
-            self.deck._note("CROWDED_CHART", at, found, "Filter or group the data.", "warning")
-        return ChartBlock(at, content, kind, fmt, alt)
+        data = self.chart_data(source, x, y, kind, fmt)
+        return ChartBlock(f"{self.where}, chart", data, kind, fmt, alt)
 
     def table(self, source: Any, columns: Any, fmt: Mapping[str, Format] | None) -> TableBlock:
-        """source is a Table or a list of {header: cell} rows."""
-        at, fmt = f"{self.where}, table", dict(fmt or {})
-        for name, how in fmt.items():
-            self._known(how, CELL_FORMATS, f"fmt[{name!r}]")
-        if isinstance(source, Table):
-            names = list(columns) if columns else source.columns
-            headers = list(columns.values()) if isinstance(columns, Mapping) else names
-            cells = []
-            for name in names:
-                shown: list[Any] = list(source.shown(name))
-                if fmt.get(name, "raw") != "raw":
-                    shown = [
-                        value.formatted(fmt[name]) if isinstance(value, Value) else raw
-                        for value, raw in zip(source.column(name), shown, strict=True)
-                    ]
-                cells.append(shown)
-            rows = [list(row) for row in zip(*cells, strict=True)]
-        else:
-            if not isinstance(source, Sequence) or not all(isinstance(r, Mapping) for r in source):
-                raise TypeError("table data must be a loaded Table or a list of {header: cell}")
-            if columns is not None:
-                raise ValueError("columns= is only for a loaded Table")
-            names = list(dict.fromkeys(name for row in source for name in row))
-            headers = names
-            rows = [
-                [
-                    row[name].formatted(fmt[name])
-                    if isinstance(row.get(name), Value) and fmt.get(name, "raw") != "raw"
-                    else row.get(name, "")
-                    for name in names
-                ]
-                for row in source
-            ]
-        if not rows:
-            raise ValueError("the table has no rows; check the filter")
-        if unknown := fmt.keys() - set(names):
-            raise KeyError(f"fmt names unknown columns {sorted(unknown)}. Columns: {names}")
-        return TableBlock(
-            at,
-            [self.fill(header, "table") for header in headers],
-            [[self.fill(cell, "table") for cell in row] for row in rows],
-        )
+        return TableBlock(f"{self.where}, table", *self.table_data(source, columns, fmt))
 
 
 class Composed:
@@ -304,22 +192,23 @@ class Custom:
             deck._note("TEXT_OVERFLOW", where, rendered.text[:40], fix, "warning")
 
 
-class Deck:
+class Deck(Document):
     """A PowerPoint deck. Add slides in order, then call save().
 
     Every slide method also takes caption= (a line under the content), notes= (speaker
     notes) and name=value pairs for {name} placeholders in any of its text.
     """
 
+    _NAME = "deck"
+    _SUFFIX = ".pptx"
+
     def __init__(self, theme: str = "ledger", strict: bool | None = None) -> None:
         """strict=None blocks typed numbers once any data file has been loaded."""
+        super().__init__(strict)
         self.theme = themes.get(theme)
-        self.strict = strict
         self.pptx = pptx.Presentation()
         self._bound: dict[tuple[int, int, str], Rendered] = {}
-        self._charts: dict[tuple[int, int], charts.ChartData] = {}
-        self._problems: list[Problem] = []
-        self._allowed: dict[str, str] = {}
+        self._charts: dict[tuple[int, int], ChartData] = {}
         self._composed: list[Composed] = []
         self._title = ""
         self._prepare()
@@ -353,9 +242,6 @@ class Deck:
         core.author = core.last_modified_by = ""
 
     # Helpers used by blocks
-
-    def _note(self, code: str, where: str, found: str, fix: str, level: str = "error") -> None:
-        self._problems.append(Problem(code, where, found, fix, level))
 
     def _overflow(self, where: str, text: str, over: int, size: int) -> None:
         fix = f"{over} line(s) too long at {size}pt. Shorten it, or split the slide."
@@ -566,27 +452,6 @@ class Deck:
 
     # Checking and saving
 
-    def allow(self, text: str, reason: str = "") -> None:
-        """Permit a number that is not data, such as "ISO 27001". Recorded in the proof."""
-        self._allowed[text] = reason
-
-    @property
-    def _strict(self) -> bool:
-        return bool(data.LOADED) if self.strict is None else self.strict
-
-    def _numbers(
-        self, text: str, spans: Sequence[tuple[int, int]], where: str, edited: bool = False
-    ) -> list[Problem]:
-        fix = 'Pass it as a {placeholder} from loaded data, or deck.allow("...") if it is not data.'
-        if edited:
-            fix = "The text was changed after write(). Put all of a shape's text in one write()."
-        return [
-            Problem(
-                "UNBOUND_NUMBER", where, hit.text, fix, hit.level if self._strict else "warning"
-            )
-            for hit in check.unbound(text, spans, self._allowed)
-        ]
-
     def _review(self) -> tuple[list[Problem], dict[str, list[dict]]]:
         """Read the whole deck back, checking it and collecting what goes in the proof."""
         problems = list(self._problems)
@@ -603,73 +468,25 @@ class Deck:
                 edited = bool(known and known.spans and not spans)
                 places = [(a, b) for a, b, _ in spans]
                 problems += self._numbers(item.text, places, item.where, edited)
-                found["figures"] += [self._figure(item.slide, shown) for *_, shown in spans]
+                found["figures"] += [
+                    self._figure({"slide": item.slide}, shown) for *_, shown in spans
+                ]
                 if item.text:
                     found["texts"].append(at | {"cell": item.cell, "text": item.text})
             elif item.kind == "chart" and (item.page, item.shape_id) in self._charts:
                 content = self._charts[(item.page, item.shape_id)]
-                series = {
-                    name: [
-                        None if v is None else {"value": str(v.number), "from": v.origin}
-                        for v in column
-                    ]
-                    for name, column in content.series.items()
-                }
-                found["charts"].append(
-                    at
-                    | {"categories": content.categories, "series": series}
-                    | {"sources": sorted(content.sources)}
-                )
+                found["charts"].append(self._plotted(at, content))
             else:
                 code = "UNVERIFIED_CHART" if item.kind == "chart" else "UNVERIFIED_IMAGE"
                 fix = "Its numbers can't be traced. Check them by hand."
                 problems.append(Problem(code, item.where, item.kind, fix, "warning"))
         return list(dict.fromkeys(problems)), found
 
-    @staticmethod
-    def _figure(slide: int, shown: Shown) -> dict:
-        return {
-            "slide": slide,
-            "shown": shown.text,
-            "value": shown.raw,
-            "from": shown.origin,
-            "sources": sorted(shown.sources),
-        }
+    def _empty(self) -> bool:
+        return not len(self.pptx.slides)
 
-    def check(self) -> list[Problem]:
-        """Every problem in the deck so far, without saving."""
-        return self._review()[0]
-
-    def save(self, path: str | Path) -> Saved:
-        """Write the deck and its proof file, or raise DocumerError and write nothing."""
-        path = Path(path)
-        if path.suffix.lower() != ".pptx":
-            raise ValueError(f"Save to a .pptx file, not {path.name}")
-        if not len(self.pptx.slides):
-            raise ValueError("The deck has no slides")
-        problems, found = self._review()
-        errors = [p for p in problems if p.level == "error"]
-        if errors:
-            raise DocumerError(errors)
+    def _build(self, found: dict[str, list[dict]]) -> bytes:
         self.pptx.core_properties.title = self._title
         buffer = io.BytesIO()
         self.pptx.save(buffer)
-        content = normalise(buffer.getvalue())
-        used = {s for entry in [*found["figures"], *found["charts"]] for s in entry["sources"]}
-        proof = {
-            "proof_version": 1,
-            "document": path.name,
-            "content_sha256": content_hash(content),
-            "strict": self._strict,
-            "sources": [{"file": n, "sha256": data.LOADED[n][1]} for n in sorted(used)],
-            "allowed": [{"text": t, "reason": r} for t, r in self._allowed.items()],
-            "warnings": [str(p) for p in problems],
-            **found,
-        }
-        proof_path = path.with_suffix(".proof.json")
-        path.write_bytes(content)
-        text = json.dumps(proof, indent=1, ensure_ascii=False) + "\n"
-        proof_path.write_text(text, encoding="utf-8", newline="\n")
-        plotted = [v for chart in found["charts"] for col in chart["series"].values() for v in col]
-        traced = len(found["figures"]) + sum(value is not None for value in plotted)
-        return Saved(path, proof_path, traced, problems)
+        return normalise(buffer.getvalue())

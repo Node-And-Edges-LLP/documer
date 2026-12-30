@@ -6,6 +6,9 @@ dist/
 .mypy_cache/
 *.pptx
 *.proof.json
+/examples/*.pdf
+/examples/*.docx
+/examples/review.xlsx
 bench/runs/
 tools/text_fit/samples.json
 tools/text_fit/results.csv

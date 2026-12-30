@@ -6,7 +6,6 @@ fix to all of them.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -16,6 +15,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
+from ..content import ChartData, column_widths, numeric_columns
 from ..measure import LINE_HEIGHT, Paragraph, fit_paragraphs, lines, width
 from ..templates import Rendered
 from ..values import Format
@@ -27,7 +27,6 @@ if TYPE_CHECKING:
 
 Box = tuple[float, float, float, float]  # left, top, width, height in inches
 GAP = 0.3
-_NUMERIC = re.compile(r"[-+(]?[$€£₹¥]?[\d.,]+[)%xKMB]*")
 
 
 @dataclass
@@ -147,7 +146,7 @@ class KpiBlock(Block):
 
 @dataclass
 class ChartBlock(Block):
-    data: charts.ChartData
+    data: ChartData
     kind: str
     fmt: Format
     alt: str
@@ -171,24 +170,8 @@ class TableBlock(Block):
     def _widths(self, size: int, total: float) -> list[float]:
         """Column widths in points: what the text needs, then stretched or squeezed to fit."""
         pad = 2 * self.PAD_X * 72 + 1
-        columns = list(zip(self.headers, *self.rows, strict=True))
-        want = [
-            max(width(c.text, size, i == 0) for i, c in enumerate(column)) + pad
-            for column in columns
-        ]
-        if sum(want) <= total:
-            spare = (total - sum(want)) / len(want)
-            return [each + spare for each in want]
-        # Too wide: keep every column at least as wide as its longest word, share the rest
-        least = [
-            max(width(w, size, i == 0) for i, c in enumerate(col) for w in c.text.split() or [""])
-            + pad
-            for col in columns
-        ]
-        if sum(least) >= total:
-            return [each * total / sum(least) for each in least]
-        ratio = (total - sum(least)) / (sum(want) - sum(least))
-        return [low + (high - low) * ratio for low, high in zip(least, want, strict=True)]
+        rows = [self.headers, *self.rows]
+        return column_widths(rows, total, pad, lambda text, bold: width(text, size, bold))[0]
 
     def _heights(self, size: int, widths: list[float]) -> list[float]:
         pad_x, pad_y = 2 * self.PAD_X * 72, 2 * self.PAD_Y * 72
@@ -236,10 +219,7 @@ class TableBlock(Block):
         style.text = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"  # No Style, No Grid
         for column, wide in zip(table.columns, widths, strict=True):
             column.width = Pt(wide)
-        numeric = [
-            all(_NUMERIC.fullmatch(c.text.strip()) or not c.text.strip() for c in column)
-            for column in zip(*self.rows, strict=True)
-        ]
+        numeric = numeric_columns(self.rows)
         for r, (row, tall) in enumerate(zip([self.headers, *self.rows], heights, strict=True)):
             table.rows[r].height = Pt(tall * stretch)
             for c, text in enumerate(row):

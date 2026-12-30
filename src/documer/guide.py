@@ -13,6 +13,9 @@ TOPICS = {
     "slides": "ready-made slides and charts",
     "layouts": "building a slide from blocks",
     "custom": "drawing with python-pptx",
+    "pdf": "PDF reports",
+    "word": "Word documents",
+    "excel": "Excel workbooks",
     "errors": "what each error means, or: documer help TEXT_OVERFLOW",
 }
 

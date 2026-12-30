@@ -1,7 +1,7 @@
 # Documer
 
 **Documents whose numbers trace back to your data.** A Python library for AI agents that
-create PowerPoint decks. Built by [Node And Edges](https://github.com/Node-And-Edges-LLP).
+create PowerPoint decks, PDF reports, Word documents and Excel workbooks. Built by [Node And Edges](https://github.com/Node-And-Edges-LLP).
 
 > Early development. Not on PyPI yet, and the API will change.
 
@@ -26,8 +26,8 @@ documer.errors.DocumerError: 1 problem(s), nothing was saved
   error: slide 1, Title 1: UNBOUND_NUMBER "25%". Pass it as a {placeholder} from loaded data, ...
 ```
 
-Each deck comes with a `.proof.json` listing the file, cell and calculation behind every
-figure. The slides and charts are native and editable.
+Each document comes with a `.proof.json` listing the file, cell and calculation behind every
+figure. Slides, Word documents, workbooks and their charts are native and editable.
 
 ## What works today
 
@@ -37,10 +37,16 @@ figure. The slides and charts are native and editable.
   line) and table
 - **Build your own:** rows of text, bullets, KPI, chart and table blocks that size themselves
 - **Custom slides:** full `python-pptx` access. Typed numbers are still caught there.
+- **PDF reports:** `Pdf()` takes the same calls (title, section, text, bullets, KPI, chart,
+  table) and flows over as many pages as needed
+- **Word documents:** `Word()` takes them too, with real headings and styles, native charts, and
+  text in any script
+- **Excel workbooks:** `Workbook()` takes them too, on one or more sheets, with real numbers in
+  the cells and native charts
 - Two themes, speaker notes, and text that is too long is reported before saving
 - The same script and data give the same content
 
-Check a finished deck later. This finds figures edited in PowerPoint, and data files that
+Check a finished document later. This finds figures edited by hand, and data files that
 changed since:
 
 ```
@@ -63,6 +69,11 @@ of 10 briefs. Next: PowerPoint checks, a trial with another agent, and a benchma
   doubled" is not checked.
 - Small counts such as "3 regions" are warnings, not errors.
 - Numbers inside images and hand-made charts can't be traced. They are reported.
+- In a PDF, only text is compared: shapes drawn over it later can't be seen, so any later save
+  is a warning. ₹, Greek or Cyrillic need a font file, and Indian or Arabic scripts can't be
+  drawn.
+- In a Word document, comments are not compared, and pictures added later are only reported.
+- In a workbook, cells are compared by place, so sorting or inserting rows shows as changes.
 - Text fit is predicted, and has not yet been compared with PowerPoint itself.
 - Documer is not a sandbox. The agent's code runs with whatever access you give it.
 
@@ -71,6 +82,7 @@ of 10 briefs. Next: PowerPoint checks, a trial with another agent, and a benchma
 ```
 uv sync
 uv run python examples/quarterly_review.py
+uv run python examples/reports.py
 ```
 
 To let an agent use it, copy [skills/documer](skills/documer) into its skills folder.
