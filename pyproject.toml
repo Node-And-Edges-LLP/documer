@@ -1,13 +1,13 @@
 [project]
 name = "documer"
 version = "0.1.0.dev0"
-description = "Lets AI agents create documents (PowerPoint, PDF, Excel) whose numbers trace back to your data"
+description = "Lets AI agents create documents (PowerPoint, PDF, Word, Excel) whose numbers trace back to your data"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Node And Edges", email = "admin@nodeandedges.com" }]
-keywords = ["ai-agents", "agent-skills", "powerpoint", "pptx", "pdf", "excel", "xlsx", "document-generation"]
+keywords = ["ai-agents", "agent-skills", "powerpoint", "pptx", "pdf", "word", "docx", "excel", "xlsx", "document-generation"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
@@ -19,6 +19,7 @@ classifiers = [
 dependencies = [
     "openpyxl>=3.1,<4",
     "pypdf>=5,<8",
+    "python-docx>=1.1,<2",
     "python-pptx>=1.0.2,<2",
     "reportlab>=4.2,<5",
 ]

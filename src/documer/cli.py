@@ -17,7 +17,9 @@ def main(arguments: list[str] | None = None) -> int:
     command = commands.add_parser(
         "verify", help="find figures changed since the document was saved"
     )
-    command.add_argument("file", help="a .pptx, .pdf or .xlsx file with its proof file next to it")
+    command.add_argument(
+        "file", help="a .pptx, .pdf, .docx or .xlsx file with its proof file next to it"
+    )
     command.add_argument("--data", help="folder with the source files (default: the document's)")
     command.add_argument("--json", action="store_true", help="print the result as JSON")
     pages = commands.add_parser("help", help="explain a topic or an error code")

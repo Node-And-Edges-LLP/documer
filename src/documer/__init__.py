@@ -7,6 +7,7 @@ from .pdf import Pdf
 from .pptx import Deck
 from .proof import Report, verify
 from .values import Shown, Text, Value
+from .word import Word
 from .xlsx import Workbook
 
 __all__ = [
@@ -20,6 +21,7 @@ __all__ = [
     "Table",
     "Text",
     "Value",
+    "Word",
     "Workbook",
     "load",
     "verify",

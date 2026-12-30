@@ -1,4 +1,4 @@
-"""Builds the same review as a PDF and as an Excel workbook, with the same calls.
+"""Builds the same review as a PDF, a Word document and an Excel workbook, with the same calls.
 
 uv run python examples/reports.py [folder]
 """
@@ -6,13 +6,13 @@ uv run python examples/reports.py [folder]
 import sys
 from pathlib import Path
 
-from documer import Pdf, Workbook, load
+from documer import Pdf, Word, Workbook, load
 
 HERE = Path(__file__).parent
 
 
-def fill(report: Pdf | Workbook) -> None:
-    """Everything both formats can do."""
+def fill(report: Pdf | Word | Workbook) -> None:
+    """Everything all three formats can do."""
     sales = load(HERE / "sales.csv", key="quarter")
     regions = load(HERE / "regions.csv")
     q3, q2 = sales["2026Q3", "revenue"], sales["2026Q2", "revenue"]
@@ -65,7 +65,8 @@ def fill(report: Pdf | Workbook) -> None:
 
 def build(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    for report, name in ((Pdf(), "review.pdf"), (Workbook(), "review.xlsx")):
+    reports = ((Pdf(), "review.pdf"), (Word(), "review.docx"), (Workbook(), "review.xlsx"))
+    for report, name in reports:
         fill(report)
         print(report.save(folder / name))
 

@@ -22,7 +22,7 @@ def test_examples_run(topic, tmp_path, monkeypatch):
     scope: dict = {}
     for example in re.findall(r"```python\n(.*?)```", guide.read(topic), re.S):
         exec(example, scope)
-        for name in {"deck", "pdf", "book"} & scope.keys():
+        for name in {"deck", "pdf", "doc", "book"} & scope.keys():
             assert scope[name].check() == []
 
 

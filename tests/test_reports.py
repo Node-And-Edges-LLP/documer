@@ -1,4 +1,4 @@
-"""Pdf and Workbook: what they share with decks, and what is their own."""
+"""Pdf, Word and Workbook: what they share with decks, and what is their own."""
 
 import importlib.util
 import io
@@ -11,14 +11,16 @@ import pypdf
 import pytest
 from reportlab.pdfgen.canvas import Canvas
 
-from documer import Deck, DocumerError, Pdf, Workbook, load, verify
+from documer import Deck, DocumerError, Pdf, Word, Workbook, load, verify
 
 HERE = Path(__file__).parent
 spec = importlib.util.spec_from_file_location("reports", HERE.parent / "examples/reports.py")
 reports = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reports)
 
-BOTH = pytest.mark.parametrize(("make", "name"), [(Pdf, "r.pdf"), (Workbook, "r.xlsx")])
+EACH = pytest.mark.parametrize(
+    ("make", "name"), [(Pdf, "r.pdf"), (Word, "r.docx"), (Workbook, "r.xlsx")]
+)
 
 
 def codes(document, level="error"):
@@ -33,7 +35,7 @@ def pdf_text(path):
     return " ".join(page.extract_text() for page in pypdf.PdfReader(path).pages)
 
 
-@BOTH
+@EACH
 def test_example_is_traced_and_repeatable(make, name, tmp_path):
     results = []
     for folder in ("a", "b"):
@@ -50,7 +52,7 @@ def test_example_is_traced_and_repeatable(make, name, tmp_path):
     assert verify(saved.path, data=HERE.parent / "examples").problems == []
 
 
-@BOTH
+@EACH
 def test_typed_numbers_are_caught_everywhere(make, name, pnl, tmp_path):
     report = make()
     report.title("Up 11%", "Up 12%")
@@ -67,7 +69,7 @@ def test_typed_numbers_are_caught_everywhere(make, name, pnl, tmp_path):
     assert not list(tmp_path.glob("r.*"))
 
 
-@BOTH
+@EACH
 def test_same_rules_as_decks(make, name, pnl, csv_file, tmp_path):
     report = make()
     with pytest.raises(ValueError, match="no content"):
@@ -83,11 +85,12 @@ def test_same_rules_as_decks(make, name, pnl, csv_file, tmp_path):
 
 
 def test_proofs_of_one_name_do_not_collide(pnl, tmp_path):
-    deck, pdf, book = Deck(), Pdf(), Workbook()
-    for document in (deck, pdf, book):
+    documents = (Deck(), Pdf(), Word(), Workbook())
+    for document in documents:
         document.title("Same")
-    names = [d.save(tmp_path / f"r{d._SUFFIX}").proof.name for d in (deck, pdf, book)]
-    assert names == ["r.proof.json", "r.pdf.proof.json", "r.xlsx.proof.json"]
+    names = [d.save(tmp_path / f"r{d._SUFFIX}").proof.name for d in documents]
+    others = [f"r.{kind}.proof.json" for kind in ("pdf", "docx", "xlsx")]
+    assert names == ["r.proof.json", *others]
 
 
 # PDF

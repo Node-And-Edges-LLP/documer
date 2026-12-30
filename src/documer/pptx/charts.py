@@ -31,8 +31,16 @@ def _number(value: Any) -> float | None:
 
 
 def add_chart(
-    slide: Any, data: ChartData, kind: str, fmt: Format, theme: Theme, box: tuple, alt: str
+    slide: Any,
+    data: ChartData,
+    kind: str,
+    fmt: Format,
+    theme: Theme,
+    box: tuple,
+    alt: str,
+    size: int = 12,
 ) -> Any:
+    """box is in inches, size is the text size in points."""
     code = number_format(fmt)
     chart_data = CategoryChartData(number_format=code)
     chart_data.categories = data.categories
@@ -42,7 +50,7 @@ def add_chart(
     frame._element.nvGraphicFramePr.cNvPr.set("descr", alt)
     chart = frame.chart
     chart.has_title = False
-    chart.font.size, chart.font.name = Pt(12), theme.font
+    chart.font.size, chart.font.name = Pt(size), theme.font
     chart.font.color.rgb = RGBColor.from_string(theme.muted)
 
     several = len(data.series) > 1
@@ -53,14 +61,15 @@ def add_chart(
 
     plot = chart.plots[0]
     # Label every point when there is room, otherwise use an axis with gridlines
+    scale = size / 12
     count = len(data.series) * len(data.categories)
-    room = box[3] / 0.35 if kind == "bar" else box[2] / 0.8
+    room = box[3] / (0.35 * scale) if kind == "bar" else box[2] / (0.8 * scale)
     labelled = count <= min(room, 16)
     plot.has_data_labels = labelled
     if labelled:
         labels = plot.data_labels
         labels.number_format, labels.number_format_is_linked = code, False
-        labels.font.size, labels.font.name = Pt(12), theme.font
+        labels.font.size, labels.font.name = Pt(size), theme.font
         labels.font.color.rgb = RGBColor.from_string(theme.ink)
         labels.position = (
             XL_LABEL_POSITION.ABOVE if kind == "line" else XL_LABEL_POSITION.OUTSIDE_END

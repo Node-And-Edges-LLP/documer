@@ -32,7 +32,7 @@ class Report:
 
 
 def location(path: Path) -> Path:
-    """Next to the document. PDF and Excel keep their suffix: review.pdf.proof.json.
+    """Next to the document. The others keep their suffix: review.pdf.proof.json.
 
     Otherwise a deck and a PDF with one name would overwrite each other's proof.
     """
@@ -91,14 +91,18 @@ def verify(path: str | Path, data: str | Path | None = None) -> Report:
     """Check a saved document against its proof file. data is the folder of source files."""
     from .pdf.verify import compare as compare_pdf
     from .pptx.verify import compare as compare_pptx
+    from .word.verify import compare as compare_word
     from .xlsx.verify import compare as compare_xlsx
 
     path = Path(path)
-    compare = {".pptx": compare_pptx, ".pdf": compare_pdf, ".xlsx": compare_xlsx}.get(
-        path.suffix.lower()
-    )
+    compare = {
+        ".pptx": compare_pptx,
+        ".pdf": compare_pdf,
+        ".xlsx": compare_xlsx,
+        ".docx": compare_word,
+    }.get(path.suffix.lower())
     if compare is None:
-        raise ValueError(f"Only .pptx, .pdf and .xlsx can be checked, not {path.name}")
+        raise ValueError(f"Only .pptx, .pdf, .docx and .xlsx can be checked, not {path.name}")
     proof_path = location(path)
     if not proof_path.is_file():
         raise FileNotFoundError(f"{proof_path.name} is missing, so {path.name} can't be checked")

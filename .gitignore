@@ -7,6 +7,7 @@ dist/
 *.pptx
 *.proof.json
 /examples/*.pdf
+/examples/*.docx
 /examples/review.xlsx
 bench/runs/
 tools/text_fit/samples.json

@@ -17,7 +17,7 @@ def test_examples_run(tmp_path, monkeypatch):
     scope: dict = {}
     exec(setup + "t = sales\n" + "\n".join(others), scope)
     exec("print(" + save, scope)
-    for kind in ("pptx", "pdf", "xlsx"):
+    for kind in ("pptx", "pdf", "docx", "xlsx"):
         assert (tmp_path / f"review.{kind}").exists()
 
 

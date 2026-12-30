@@ -156,7 +156,7 @@ def check_cards(cards: Any, name: str) -> None:
 
 
 class Document:
-    """Base of Deck, Pdf and Workbook."""
+    """Base of Deck, Pdf, Word and Workbook."""
 
     _NAME = "document"  # what examples in messages call it
     _SUFFIX = ""

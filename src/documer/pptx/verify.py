@@ -13,27 +13,27 @@ from ..proof import compare_text
 from .scan import scan
 
 
-def _chart_problems(item: Any, expected: dict) -> list[Problem]:
-    series = {s.name: list(s.values) for s in item.chart.plots[0].series}
+def chart_problems(chart: Any, where: str, expected: dict, fix: str) -> list[Problem]:
+    """What differs between a chart and its entry in the proof."""
+    series = {s.name: list(s.values) for s in chart.plots[0].series}
     recorded = {
         name: [None if v is None else float(v["value"]) for v in column]
         for name, column in expected["series"].items()
     }
-    fix = "Rebuild the deck from the data."
     if series.keys() != recorded.keys() or any(
         len(series[name]) != len(column) for name, column in recorded.items()
     ):
-        return [Problem("CHART_CHANGED", item.where, "different series or points", fix)]
+        return [Problem("CHART_CHANGED", where, "different series or points", fix)]
     problems = []
-    if list(item.chart.plots[0].categories) != expected["categories"]:
-        problems.append(Problem("CHART_CHANGED", item.where, "different labels", fix))
+    if list(chart.plots[0].categories) != expected["categories"]:
+        problems.append(Problem("CHART_CHANGED", where, "different labels", fix))
     for name, column in recorded.items():
         points = zip(expected["categories"], column, series[name], strict=True)
         for label, was, now in points:
             same = was is now if was is None or now is None else math.isclose(was, now)
             if not same:
                 found = f"{name}/{label}: {was} became {now}"
-                problems.append(Problem("CHART_CHANGED", item.where, found, fix))
+                problems.append(Problem("CHART_CHANGED", where, found, fix))
     return problems
 
 
@@ -48,7 +48,8 @@ def compare(content: bytes, record: dict) -> list[Problem]:
         elif item.kind == "chart":
             expected = plotted.pop((item.page, item.shape_id), None)
             if expected:
-                problems += _chart_problems(item, expected)
+                fix = "Rebuild the deck from the data."
+                problems += chart_problems(item.chart, item.where, expected, fix)
             else:
                 fix = "It isn't in the proof, so its numbers are unknown."
                 problems.append(Problem("CHART_ADDED", item.where, "chart", fix, "warning"))

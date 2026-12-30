@@ -1,6 +1,6 @@
 ---
 name: documer
-description: Create PowerPoint (.pptx) decks, PDF reports and Excel (.xlsx) workbooks from CSV or Excel data with the documer Python library, so every figure traces back to the data. Use when asked for a deck, slides, presentation, PDF report or spreadsheet, especially reports, KPIs, tables or charts based on data files.
+description: Create PowerPoint (.pptx) decks, PDF reports, Word (.docx) documents and Excel (.xlsx) workbooks from CSV or Excel data with the documer Python library, so every figure traces back to the data. Use when asked for a deck, slides, presentation, PDF report, Word document or spreadsheet, especially reports, KPIs, tables or charts based on data files.
 license: Apache-2.0
 compatibility: Needs Python 3.11+ and the documer package
 ---
@@ -106,20 +106,25 @@ with deck.custom("How a lead becomes a customer") as s:
 Use `s.write(shape, text, size=18, bold=False, color=None, **values)` for all text. It tracks
 figures and warns when text may not fit.
 
-## PDF and Excel
+## PDF, Word and Excel
 
-`Pdf()` and `Workbook()` take the same calls as `Deck`: `title`, `section`, `bullets`, `kpi`,
+`Pdf()`, `Word()` and `Workbook()` take the same calls as `Deck`: `title`, `section`, `bullets`, `kpi`,
 `chart`, `table`, plus `text("A paragraph")`. They have no `notes=`, `two_columns`, `slide` or
 `custom`.
 
 ```python
-from documer import Pdf, Workbook
+from documer import Pdf, Word, Workbook
 
 pdf = Pdf()  # pages break by themselves; pdf.page_break() forces one
 pdf.title("Q3 business review")
 pdf.text("Revenue grew {g}.", g=growth.pct())
 pdf.chart("Trend", sales, x="quarter", y="revenue", fmt="usd_m")
 pdf.save("review.pdf")
+
+doc = Word()  # for people who will edit it; takes the same calls as Pdf
+doc.title("Q3 business review")
+doc.text("Revenue grew {g}.", g=growth.pct())
+doc.save("review.docx")
 
 book = Workbook()  # formatted values become real numbers in the cells
 book.sheet("Summary")
@@ -130,10 +135,10 @@ book.save("review.xlsx")
 
 ## After saving
 
-`review.proof.json` (for others `review.pdf.proof.json`, `review.xlsx.proof.json`) lists the source of every figure. Tell the user about any warnings and
+`review.proof.json` (for others `review.pdf.proof.json`, `review.docx.proof.json` and so on) lists the source of every figure. Tell the user about any warnings and
 anything you allowed. Copy figures in your reply from that file, not from memory. `documer verify review.pptx` later finds figures edited by hand.
 
 ## More detail
 
 Only if you need it, run `python -m documer help <topic>`. Topics: data, numbers, slides,
-layouts, custom, pdf, excel, errors. An error code works too: `python -m documer help TEXT_OVERFLOW`.
+layouts, custom, pdf, word, excel, errors. An error code works too: `python -m documer help TEXT_OVERFLOW`.

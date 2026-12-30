@@ -29,7 +29,7 @@ more room with `widths`, `heights` or `height`. In a custom slide, enlarge the s
 
 ## TABLE_OVERFLOW
 Too many rows for a slide. Show the ones that matter (top 10, or a filter), or use more slides.
-In a PDF: too many columns. Choose fewer with `columns=`.
+In a PDF or Word document: too many columns. Choose fewer with `columns=`.
 
 ## CROWDED_CHART
 Over 40 categories. Group them, for example by month instead of day.
@@ -57,13 +57,13 @@ the calculation with loaded values if you can. Otherwise tell the user to check 
 ## UNSUPPORTED_CHARACTER
 The PDF's font can't draw a character, such as ₹ or →. Write it differently ("INR", "to"), or
 pass a font that has it: `Pdf(font=("arial.ttf", "arialbd.ttf"))`. Arabic, Hebrew and Indian
-scripts can't be drawn in a PDF at all. Use a deck or a workbook for them.
+scripts can't be drawn in a PDF at all. Use `Word`, a deck or a workbook for them.
 
 ## NUMBER_CHANGED
 From `documer verify`: a figure on the slide is no longer the one that was saved.
 
 ## TEXT_CHANGED
-From `documer verify`: wording was edited, but no figures changed.
+From `documer verify`: wording was edited or moved, but no figures changed.
 
 ## CHART_CHANGED
 From `documer verify`: the numbers behind a chart were edited, or a chart in a workbook
