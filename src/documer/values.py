@@ -26,6 +26,18 @@ def money_format(fmt: tuple[Any, ...]) -> tuple[str, str, int]:
     return symbol, unit, (1 if unit else 0) if places is None else places
 
 
+def money_code(symbol: str, unit: str, places: int) -> str:
+    """The Excel number format that shows a number the way money() does."""
+    symbol = symbol.replace('"', "")
+    decimals = _decimals(places)
+    scaled = "," * list(SCALES).index(unit)
+    return f'"{symbol}"#,##0{decimals}{scaled}' + (f'"{unit}"' if unit else "")
+
+
+def _decimals(places: int) -> str:
+    return f".{'0' * places}" if places > 0 else ""
+
+
 @dataclass(frozen=True)
 class Shown:
     """A value formatted for display. Pass it to a {placeholder} to keep it traceable."""
@@ -34,6 +46,7 @@ class Shown:
     origin: str
     raw: str
     sources: frozenset[str]
+    code: str = ""  # Excel number format, empty for text
 
     def __str__(self) -> str:
         return self.text
@@ -91,18 +104,20 @@ class Value:
 
     # Formatting
 
-    def _shown(self, text: str) -> Shown:
-        return Shown(text, self.origin, str(self.number), self.sources)
+    def _shown(self, text: str, code: str) -> Shown:
+        return Shown(text, self.origin, str(self.number), self.sources, code)
 
     def num(self, places: int = 0) -> Shown:
-        return self._shown(f"{_round(self.number, places):,}")
+        return self._shown(f"{_round(self.number, places):,}", f"#,##0{_decimals(places)}")
 
     def pct(self, places: int = 0) -> Shown:
         """0.18 is shown as 18%."""
-        return self._shown(f"{_round(self.number * 100, places):,}%")
+        text = f"{_round(self.number * 100, places):,}%"
+        return self._shown(text, f"#,##0{_decimals(places)}%")
 
     def times(self, places: int = 1) -> Shown:
-        return self._shown(f"{_round(self.number, places):,}x")
+        text = f"{_round(self.number, places):,}x"
+        return self._shown(text, f'#,##0{_decimals(places)}"x"')
 
     def money(self, symbol: str = "$", unit: str = "", places: int | None = None) -> Shown:
         """money("€", "M") shows 4820000 as €4.8M. Units: "", "K", "M", "B"."""
@@ -110,7 +125,8 @@ class Value:
             raise ValueError(f"unit must be one of {list(SCALES)}, not {unit!r}")
         places = (1 if unit else 0) if places is None else places
         scaled = _round(self.number / SCALES[unit], places)
-        return self._shown(f"{'-' if scaled < 0 else ''}{symbol}{abs(scaled):,}{unit}")
+        text = f"{'-' if scaled < 0 else ''}{symbol}{abs(scaled):,}{unit}"
+        return self._shown(text, money_code(symbol, unit, places))
 
     def formatted(self, fmt: Format) -> Shown:
         return self.money(*money_format(fmt)) if isinstance(fmt, tuple) else getattr(self, fmt)()

@@ -1,4 +1,4 @@
-"""Making saved files repeatable, so the same script and data give the same content."""
+"""Making saved Office files repeatable, so the same script and data give the same content."""
 
 from __future__ import annotations
 
@@ -29,14 +29,19 @@ def _pack(entries: dict[str, bytes], method: int) -> bytes:
     return out.getvalue()
 
 
+def _still(book: dict[str, bytes]) -> None:
+    """Remove the time a workbook was saved."""
+    book["docProps/core.xml"] = _STAMP.sub(b"2000-01-01T00:00:00Z", book["docProps/core.xml"])
+
+
 def normalise(data: bytes) -> bytes:
     entries = _entries(data)
+    if "xl/workbook.xml" in entries:
+        _still(entries)
     for name, content in entries.items():
         if name.endswith(".xlsx"):  # the workbook behind a chart
             book = _entries(content)
-            book["docProps/core.xml"] = _STAMP.sub(
-                b"2000-01-01T00:00:00Z", book["docProps/core.xml"]
-            )
+            _still(book)
             # Stored, not compressed: compressed bytes vary between Python builds
             entries[name] = _pack(book, zipfile.ZIP_STORED)
     return _pack(entries, zipfile.ZIP_DEFLATED)
@@ -48,3 +53,10 @@ def content_hash(data: bytes) -> str:
     for name, content in _entries(data).items():
         digest.update(f"{name}\0{hashlib.sha256(content).hexdigest()}\n".encode())
     return digest.hexdigest()
+
+
+def fingerprint(data: bytes) -> str:
+    """content_hash for Office files, a plain hash for a PDF."""
+    if zipfile.is_zipfile(io.BytesIO(data)):
+        return content_hash(data)
+    return hashlib.sha256(data).hexdigest()

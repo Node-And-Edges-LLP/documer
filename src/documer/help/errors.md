@@ -28,7 +28,8 @@ The text doesn't fit even at the smallest size. Shorten it, split the slide, or 
 more room with `widths`, `heights` or `height`. In a custom slide, enlarge the shape.
 
 ## TABLE_OVERFLOW
-Too many rows. Show the ones that matter (top 10, or a filter), or use more slides.
+Too many rows for a slide. Show the ones that matter (top 10, or a filter), or use more slides.
+In a PDF: too many columns. Choose fewer with `columns=`.
 
 ## CROWDED_CHART
 Over 40 categories. Group them, for example by month instead of day.
@@ -49,6 +50,15 @@ A chart was added with python-pptx, so its numbers can't be traced. Use `deck.ch
 ## UNVERIFIED_IMAGE
 Numbers inside a picture can't be read. Tell the user to check it.
 
+## UNVERIFIED_FORMULA
+A formula was added to a workbook with `book.openpyxl`. Its result is only known to Excel. Do
+the calculation with loaded values if you can. Otherwise tell the user to check it.
+
+## UNSUPPORTED_CHARACTER
+The PDF's font can't draw a character, such as ₹ or →. Write it differently ("INR", "to"), or
+pass a font that has it: `Pdf(font=("arial.ttf", "arialbd.ttf"))`. Arabic, Hebrew and Indian
+scripts can't be drawn in a PDF at all. Use a deck or a workbook for them.
+
 ## NUMBER_CHANGED
 From `documer verify`: a figure on the slide is no longer the one that was saved.
 
@@ -56,7 +66,12 @@ From `documer verify`: a figure on the slide is no longer the one that was saved
 From `documer verify`: wording was edited, but no figures changed.
 
 ## CHART_CHANGED
-From `documer verify`: the numbers behind a chart were edited, or the chart was removed.
+From `documer verify`: the numbers behind a chart were edited, or a chart in a workbook
+draws other cells than before.
+
+## FILE_CHANGED
+From `documer verify`: a PDF was saved again with the same text. Shapes or notes may have been
+added on top. Look at it, or build it again.
 
 ## CHART_ADDED
 From `documer verify`: a chart was added after saving.

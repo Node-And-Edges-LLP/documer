@@ -41,6 +41,19 @@ def parse_number(text: str) -> Decimal | None:
     return -number if negative else number
 
 
+def written_code(text: str) -> str:
+    """The Excel number format that shows a number as it was written, or "" for text."""
+    body = text.strip()
+    if parse_number(body) is None or sum(char.isdigit() for char in body) > 15:
+        return ""  # Excel keeps 15 digits, so a longer number would be changed
+    digits = body.strip("()-\u2212%")
+    symbol = digits[0] if digits[0] in "$€£₹¥" else ""
+    places = len(digits.partition(".")[2])
+    code = ("#,##0" if "," in digits else "0") + (f".{'0' * places}" if places else "")
+    code = (f'"{symbol}"' if symbol else "") + code + ("%" if "%" in body else "")
+    return f"{code};({code})" if body.startswith("(") else code
+
+
 class Table:
     """Rows of a data file. Read a cell with table["row key", "column"]."""
 
@@ -108,7 +121,13 @@ class Table:
         self._require(column)
         sources = frozenset({self.source})
         return [
-            Shown(row[column], f"{self.name}[{label}].{column}", row[column], sources)
+            Shown(
+                row[column],
+                f"{self.name}[{label}].{column}",
+                row[column],
+                sources,
+                "" if column == self.key else written_code(row[column]),
+            )
             for label, row in self._rows
         ]
 

@@ -22,8 +22,8 @@ def test_examples_run(topic, tmp_path, monkeypatch):
     scope: dict = {}
     for example in re.findall(r"```python\n(.*?)```", guide.read(topic), re.S):
         exec(example, scope)
-        if "deck" in scope:
-            assert scope["deck"].check() == []
+        for name in {"deck", "pdf", "book"} & scope.keys():
+            assert scope[name].check() == []
 
 
 def test_the_format_table_is_true():

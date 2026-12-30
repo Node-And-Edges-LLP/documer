@@ -12,12 +12,13 @@ def test_examples_run(tmp_path, monkeypatch):
         "quarter,region,revenue,leads\n2026Q2,EU,4085000,900\n2026Q3,US,4820000,1100\n"
     )
     first, *others = re.findall(r"```python\n(.*?)```", SKILL.read_text(encoding="utf-8"), re.S)
-    assert len(others) == 3
+    assert len(others) == 4
     setup, save = first.split("print(")
     scope: dict = {}
     exec(setup + "t = sales\n" + "\n".join(others), scope)
     exec("print(" + save, scope)
-    assert (tmp_path / "review.pptx").exists()
+    for kind in ("pptx", "pdf", "xlsx"):
+        assert (tmp_path / f"review.{kind}").exists()
 
 
 def test_follows_the_agent_skills_spec():
