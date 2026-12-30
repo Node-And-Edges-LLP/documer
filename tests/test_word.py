@@ -12,6 +12,7 @@ from docx.oxml.ns import nsdecls, qn
 from docx.shared import Inches
 
 from documer import DocumerError, Word, load, verify
+from documer.word.scan import File
 
 CHART = "word/charts/chart1.xml"
 
@@ -151,6 +152,17 @@ def test_only_page_numbers_may_differ(path, field, ok):
     xml += f"{step.format('separate')}<w:r><w:t>44</w:t></w:r>{step.format('end')}</w:p>"
     edit(path, lambda d: add(d, xml))
     assert verify(path).ok is ok
+
+
+def test_text_next_to_page_numbers_is_always_read(path):
+    field = '<w:fldSimple w:instr=" PAGE "><w:r><w:t>44</w:t></w:r></w:fldSimple>'
+    words = "<w:r><w:t>{}</w:t></w:r>"
+    xml = "".join(f"<w:p>{words.format('a')}{field}{words.format('b')}</w:p>" for _ in range(50))
+    edit(path, lambda d: [add(d, f"<w:p>{part}") for part in xml.split("<w:p>")[1:]])
+    content = path.read_bytes()
+    first = list(File(content).texts())
+    assert [text for _, text in first].count("ab") == 50
+    assert all(list(File(content).texts()) == first for _ in range(30))
 
 
 def test_chart_edits(path):

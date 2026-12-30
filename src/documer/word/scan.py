@@ -32,26 +32,26 @@ _PAGE_FIELDS = {"PAGE", "NUMPAGES", "SECTIONPAGES", "PAGEREF"}  # Word fills the
 _PLAIN = {f"{_W}tab": " ", f"{_W}br": " ", f"{_W}cr": " ", f"{_W}noBreakHyphen": "-"}
 
 
-def _nodes(node: Any, stop: str = "") -> Iterator[Any]:
-    """Everything below a node, without what is not shown or lies in a `stop` element."""
-    for child in node:
-        if isinstance(child.tag, str) and child.tag not in _SKIP and child.tag != stop:
-            yield child
-            yield from _nodes(child, stop)
-
-
 def _is_page_field(instruction: str) -> bool:
     return instruction.split()[:1] != [] and instruction.split()[0].upper() in _PAGE_FIELDS
 
 
+def _shown(node: Any) -> bool:
+    if not isinstance(node.tag, str) or node.tag in _SKIP:
+        return False
+    return node.tag != f"{_W}fldSimple" or not _is_page_field(node.get(f"{_W}instr", ""))
+
+
+def _nodes(node: Any, stop: str = "") -> Iterator[Any]:
+    """Everything below a node, without what is not shown or lies in a `stop` element."""
+    for child in node:
+        if _shown(child) and child.tag != stop:
+            yield child
+            yield from _nodes(child, stop)
+
+
 def _text(paragraph: Any) -> str:
     """A paragraph's own text, without page numbers and text boxes."""
-    hidden = {
-        id(node)
-        for field in paragraph.iter(f"{_W}fldSimple")
-        if _is_page_field(field.get(f"{_W}instr", ""))
-        for node in field.iter()
-    }
     out: list[str] = []
     fields: list[list[Any]] = []  # open fields: instruction, and whether its result has begun
     for node in _nodes(paragraph, f"{_W}p"):
@@ -65,7 +65,7 @@ def _text(paragraph: Any) -> str:
                 fields.pop()
         elif node.tag == f"{_W}instrText" and fields:
             fields[-1][0] += node.text or ""
-        elif id(node) in hidden or any(done and _is_page_field(what) for what, done in fields):
+        elif any(done and _is_page_field(what) for what, done in fields):
             continue
         elif node.tag in (f"{_W}t", f"{_M}t"):
             out.append(node.text or "")
